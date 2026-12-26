@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Airband</title>
+<meta name="description" content="Conecta uma pulseira compatível com GloryFit por Bluetooth, baixa os dados e ajusta a pulseira.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#10131a);--ink:light-dark(#12151c,#eef0f4);--soft:light-dark(#5a6070,#a2a9b8);
+--line:light-dark(#e0e3ea,#2a2f3b);--fill:light-dark(#f1f3f8,#1a1e28);
+--field:light-dark(#1546c9,#0f2f8c);--onfield:#ffffff;--strap:#0b0f1a;
+--hr:light-dark(#dc3c3d,#eb6263);--steps:light-dark(#257de0,#338ced);--spo2:light-dark(#008f73,#00a888);--sleep:light-dark(#6a4ce2,#9887ef);--awake:light-dark(#e0621f,#e76624);--stress:light-dark(#a86f00,#d28e05)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}h1{font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+h2{font-size:24px;line-height:1.15;font-weight:750;letter-spacing:-.01em}h3{font-size:18px;line-height:1.25;font-weight:700}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:46px;border:0;border-radius:23px;padding:0 20px;font-weight:650;background:var(--fill);cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.main{background:var(--field);color:#fff}button:disabled{opacity:.45;cursor:default}
+button.danger{color:var(--hr)}
+:focus-visible{outline:3px solid light-dark(#12151c,#fff);outline-offset:2px}
+input,select{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:16px}
+input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:var(--field);flex:none}
+.soft{color:var(--soft);font-size:15px}
+[hidden]{display:none!important}
+
+header{background:var(--field);color:var(--onfield);padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:22px}
+header .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+#status{font-size:15px;margin-top:6px;min-height:1.5em}
+.batt{text-align:right;font-size:15px;flex:none}.batt b{display:block;font-size:24px;line-height:1.1}
+.strap{position:relative;height:128px;margin:20px 0}
+.strap .band{position:absolute;inset:20px 0;background:var(--strap);background-image:repeating-linear-gradient(90deg,#ffffff0d 0 2px,transparent 2px 7px),repeating-linear-gradient(0deg,#ffffff0a 0 1px,transparent 1px 5px)}
+#trace{position:absolute;left:0;top:20px;height:88px;width:100%;overflow:visible}
+.pod{position:absolute;right:max(18px,calc(50% - 362px));top:0;width:148px;height:128px;border-radius:38px;background:#1c2233;box-shadow:inset 0 0 0 3px #39425c,inset 0 10px 24px #ffffff14,0 6px 18px #0006;display:grid;place-content:center;text-align:center}
+.pod b{font-size:52px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.pod span{font-size:13px;color:#c5cce0;margin-top:4px}
+.live .pod{animation:beat 1s ease-in-out infinite}
+@keyframes beat{0%,60%,100%{box-shadow:inset 0 0 0 3px #39425c,0 6px 18px #0006}20%{box-shadow:inset 0 0 0 4px #ff6b61,0 6px 18px #0006}}
+@media(prefers-reduced-motion:reduce){.live .pod{animation:none;box-shadow:inset 0 0 0 4px #ff6b61}}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+header button{background:#ffffff26;color:#fff}header button.main{background:#fff;color:#12338f}
+#note{background:var(--fill);padding:14px 0;border-bottom:1px solid var(--line)}
+#note .wrap{display:flex;gap:14px;align-items:center;justify-content:space-between}
+#note button{background:var(--bg);flex:none}
+
+main.wrap{padding-top:26px}
+.sec{padding-bottom:30px;margin-bottom:28px;border-bottom:1px solid var(--line)}.sec:last-child{border:0}
+.daybar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:20px}
+.daybar h2{text-align:center}.daybar button{width:46px;padding:0;font-size:22px;flex:none}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 18px;margin-bottom:32px}
+@media(min-width:620px){.figs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.figs b{display:block;font-size:32px;line-height:1.1;font-weight:780;letter-spacing:-.02em}
+.figs i{font-style:normal;font-size:16px;font-weight:600;letter-spacing:0}
+.figs div>span{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:600}.figs div>span::before{content:"";width:10px;height:10px;border-radius:5px;background:var(--c)}
+.figs small{font-size:14px;color:var(--soft)}
+.chart{margin-bottom:28px}.chart header,.ch{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+.ch output{font-size:15px;color:var(--soft);text-align:right;font-variant-numeric:tabular-nums}
+.chart svg{display:block;width:100%;touch-action:pan-y;overflow:visible}
+svg text{font-size:13px;fill:var(--soft);font-family:inherit}
+.none{background:var(--fill);border-radius:14px;padding:16px;color:var(--soft);font-size:15px}
+details{margin-top:8px}summary{min-height:44px;display:flex;align-items:center;font-weight:650;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:14px}th:first-child,td:first-child{text-align:left}
+.seg{display:flex;gap:6px;margin-bottom:22px}.seg button[aria-pressed=true]{background:var(--field);color:#fff}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;align-items:end}
+form .full{grid-column:1/-1}label{display:grid;gap:5px;font-size:15px;font-weight:600}
+label.chk{display:flex;align-items:center;gap:12px;font-size:16px;min-height:44px}
+fieldset{border:0;padding:0;margin:0;grid-column:1/-1}legend{font-size:15px;font-weight:600;padding:0;margin-bottom:6px}
+.days{display:flex;gap:5px}.days label{flex:1;display:block;position:relative}.days input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.days span{display:grid;place-items:center;height:44px;border-radius:12px;background:var(--fill);font-size:14px}.days input:checked+span{background:var(--field);color:#fff}.days input:focus-visible+span{outline:3px solid var(--ink)}
+.res{font-size:15px;color:var(--soft);min-height:1.5em;margin-top:10px}
+.sec .acts{margin-top:14px}
+ol{padding-left:22px;margin:10px 0}li{margin-bottom:7px}
+#log{font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--fill);border-radius:14px;padding:12px;height:340px;overflow:auto;overflow-wrap:anywhere;margin-top:16px}
+#log div{padding:3px 0}#log b{font-weight:700}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav div{max-width:600px;margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+nav button{background:none;padding:0 2px;font-size:14px}nav button[aria-current=page]{background:var(--fill);color:light-dark(#1546c9,#9db8ff)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="top"><div><h1>Airband</h1><p id="status" role="status">Desconectada</p></div><div class="batt" id="batt" hidden><b id="battv"></b><span id="battl">bateria</span></div></div>
+  </div>
+  <div class="strap" id="strap"><div class="band"></div><svg id="trace" aria-hidden="true"></svg><div class="pod"><b id="bpm">--</b><span id="bpml">bpm</span></div></div>
+  <div class="wrap acts">
+    <button class="main" id="bConn">Conectar pulseira</button>
+    <button id="bSync" hidden>Sincronizar</button>
+    <button id="bLive" hidden>Medir batimentos</button>
+    <button id="bSpo2" hidden>Medir oxigênio</button>
+  </div>
+</header>
+<div id="note" hidden><div class="wrap"><p id="notet"></p><button id="noteb">Fechar</button></div></div>
+
+<main class="wrap">
+<section id="p-hoje">
+  <div class="daybar"><button id="dPrev" aria-label="Dia anterior">‹</button><h2 id="dName"></h2><button id="dNext" aria-label="Próximo dia">›</button></div>
+  <div id="empty" class="sec" hidden>
+    <h3>Ainda não há dados aqui</h3>
+    <ol>
+      <li>Abra o GloryFit, sincronize uma última vez e feche o app por completo.</li>
+      <li>Toque em <b>Conectar pulseira</b> e escolha a sua na lista.</li>
+      <li>Espere a sincronização. O histórico que estiver na pulseira aparece nesta tela.</li>
+    </ol>
+    <p class="soft">Se ela não aparecer na lista, o iPhone ainda está ligado a ela. Desligue e ligue o Bluetooth, ou vá em Ajustes › Bluetooth e toque em “Esquecer este dispositivo”.</p>
+    <div class="acts"><button id="bDemo">Ver com dados de exemplo</button></div>
+  </div>
+  <div id="day"></div>
+</section>
+
+<section id="p-historico" hidden>
+  <h2 style="margin-bottom:16px">Histórico</h2>
+  <div class="seg" id="range"><button data-n="7" aria-pressed="true">7 dias</button><button data-n="30" aria-pressed="false">30 dias</button><button data-n="90" aria-pressed="false">90 dias</button></div>
+  <div id="hist"></div>
+  <div class="sec" style="margin-top:28px">
+    <h3>Seus dados</h3>
+    <p class="soft">Tudo fica guardado só neste navegador. Faça um backup de vez em quando: limpar os dados do Bluefy apaga o histórico.</p>
+    <div class="acts"><button id="bCsv">Exportar planilha (CSV)</button><button id="bJson">Fazer backup</button><button id="bImp">Restaurar backup</button><button id="bCopy">Copiar CSV</button><button class="danger" id="bDel">Apagar tudo</button></div>
+    <input type="file" id="fImp" accept=".json,application/json" hidden>
+    <p class="res" id="rData" role="status"></p>
+  </div>
+</section>
+
+<section id="p-pulseira" hidden>
+  <h2>Pulseira</h2>
+  <p class="soft" id="devinfo" style="margin:6px 0 24px">Conecte a pulseira para enviar ajustes. A pulseira não informa os ajustes atuais: os campos mostram o que você enviou por aqui da última vez.</p>
+
+  <div class="sec"><h3>Encontrar a pulseira</h3><p class="soft">Faz a pulseira vibrar.</p><div class="acts"><button class="need" id="bFind">Vibrar agora</button></div><p class="res" id="rFind" role="status"></p></div>
+
+  <div class="sec"><h3>Medição automática</h3><p class="soft">Sem a medição contínua, o gráfico de batimentos do dia fica vazio.</p>
+    <form id="fAuto"><label class="chk full"><input type="checkbox" id="aHr" checked>Medir batimentos o dia todo</label>
+    <label class="full">Oxigênio no sangue<select id="aSp"><option value="0">Desligado</option><option value="10">A cada 10 minutos</option><option value="30">A cada 30 minutos</option><option value="60" selected>A cada 1 hora</option><option value="120">A cada 2 horas</option></select></label>
+    <button class="main need full">Enviar medição automática</button></form><p class="res" id="rAuto" role="status"></p></div>
+
+  <div class="sec"><h3>Seu perfil</h3><p class="soft">Substitui o perfil que o GloryFit gravou na pulseira.</p>
+    <form id="fProf"><label>Altura (cm)<input type="number" inputmode="numeric" id="uH" min="90" max="230" required></label><label>Peso (kg)<input type="number" inputmode="numeric" id="uW" min="20" max="250" required></label>
+    <label>Idade<input type="number" inputmode="numeric" id="uA" min="5" max="110" required></label><label>Sexo<select id="uS"><option value="2">Feminino</option><option value="1">Masculino</option></select></label>
+    <label>Meta de passos<input type="number" inputmode="numeric" id="uG" min="500" max="60000" step="500" value="8000" required></label><span></span>
+    <label>Avisar acima de (bpm)<input type="number" inputmode="numeric" id="uHi" min="100" max="220" placeholder="desligado"></label><label>Avisar abaixo de (bpm)<input type="number" inputmode="numeric" id="uLo" min="30" max="70" placeholder="desligado"></label>
+    <button class="main need full">Enviar perfil</button></form><p class="res" id="rProf" role="status"></p></div>
+
+  <div class="sec"><h3>Lembretes</h3><p class="soft">A pulseira vibra no intervalo escolhido, dentro do horário.</p>
+    <form id="fRem"><label class="chk"><input type="checkbox" id="rMv">Levantar</label><label>A cada (min)<input type="number" inputmode="numeric" id="rMvI" min="15" max="240" value="60" required></label>
+    <label class="chk"><input type="checkbox" id="rWa">Beber água</label><label>A cada (min)<input type="number" inputmode="numeric" id="rWaI" min="15" max="240" value="90" required></label>
+    <label>Das<input type="time" id="rF" value="08:00" required></label><label>Até<input type="time" id="rT" value="21:00" required></label>
+    <button class="main need full">Enviar lembretes</button></form><p class="res" id="rRem" role="status"></p></div>
+
+  <div class="sec"><h3>Alarme por vibração (experimental)</h3><p class="soft">O formato deste comando ainda não foi confirmado neste modelo. Teste com um horário próximo antes de confiar nele para acordar.</p>
+    <form id="fAl"><label>Alarme<select id="alN"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label><label>Horário<input type="time" id="alT" value="07:00" required></label>
+    <fieldset><legend>Dias</legend><div class="days" id="alD"></div></fieldset>
+    <button class="main need">Ligar alarme</button><button type="button" class="need" id="alOff">Desligar</button></form><p class="res" id="rAl" role="status"></p></div>
+</section>
+
+<section id="p-diagnostico" hidden>
+  <h2>Diagnóstico</h2>
+  <p class="soft" style="margin:6px 0 16px">Se algo não aparecer ou vier errado, rode o teste, copie o relatório e cole na conversa com o Claude. Ele mostra o que a sua pulseira respondeu, incluindo medidas suas.</p>
+  <div class="acts"><button class="main need" id="bProbe">Testar recursos</button><button id="bRep">Copiar relatório</button><button id="bClr">Limpar registro</button></div>
+  <p class="res" id="rDiag" role="status"></p>
+  <textarea id="repTxt" hidden readonly rows="6" style="width:100%;font-size:16px" aria-label="Relatório"></textarea>
+  <div id="log" tabindex="0" aria-label="Registro da conversa com a pulseira"></div>
+  <details><summary>Leitura do sono</summary><label>Se os estágios não baterem com o GloryFit<select id="slMap"><option value="a">Padrão: 3 é acordado, 4 é REM</option><option value="b">Trocar: 3 é REM, 4 é acordado</option></select></label></details>
+  <details><summary>Enviar comando manual</summary><form id="fRaw"><label>Canal<select id="rawC"><option value="cmd">33F1</option><option value="data">34F1</option></select></label><label>Bytes (hex)<input id="rawH" placeholder="A2" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><button class="need full">Enviar</button></form></details>
+</section>
+</main>
+
+<nav aria-label="Seções"><div id="tabs"><button data-p="hoje" aria-current="page">Dia</button><button data-p="historico">Histórico</button><button data-p="pulseira">Pulseira</button><button data-p="diagnostico">Diagnóstico</button></div></nav>
+
+<script>
+/* ===== Protocolo (família UTE / GloryFit) =====
+   Serviço 55FF: 33F1 escreve comandos, 33F2 notifica.  Serviço 56FF: 34F1 escreve, 34F2 notifica.
+   Pacotes crus, primeiro byte = comando, números em big-endian. */
+const P = (() => {
+  const u16 = (b, i) => b[i] << 8 | b[i + 1], pad = n => String(n).padStart(2, '0');
+  const hex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const unhex = s => { s = s.replace(/[\s:,]|0x/gi, ''); return /^([0-9a-f]{2})+$/i.test(s) ? Uint8Array.from(s.match(/../g), h => parseInt(h, 16)) : null; };
+  const key = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+  const okDate = (y, m, d) => y > 2015 && y < 2100 && m > 0 && m < 13 && d > 0 && d < 32;
+  // instante (dia + minuto) deslocado em minutos, sem depender de fuso
+  const at = (y, m, d, min) => { const t = new Date(Date.UTC(y, m - 1, d, 0, min)); return { day: key(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()), min: t.getUTCHours() * 60 + t.getUTCMinutes() }; };
+  // 12 amostras de 10 min; a hora do pacote é o FIM da janela
+  const bins = (b, date, endMin, from, step = 1, off = 0) => { const out = [], y = u16(b, date), m = b[date + 2], d = b[date + 3]; if (!okDate(y, m, d)) return out;
+    for (let i = 0; i < 12; i++) { const v = b[from + i * step + off]; if (v === undefined || v === 0xFF || v === 0) continue; out.push({ ...at(y, m, d, endMin - (11 - i) * 10), v }); } return out; };
+  return { hex, unhex, u16, key,
+    time: (t = new Date()) => [0xA3, t.getFullYear() >> 8, t.getFullYear() & 255, t.getMonth() + 1, t.getDate(), t.getHours(), t.getMinutes(), t.getSeconds()],
+    profile: p => [0xA9, p.h >> 8, p.h & 255, p.w >> 8, p.w & 255, 5, 0, 0, p.goal >> 8, p.goal & 255, 1, p.hi || 0xFF, 0, p.age, p.sex, 0, 2, 1, p.lo || 0],
+    goal: n => [0x3F, 4, 1, 0, 0, n >> 8, n & 255],
+    reminder: (op, on, every, f, t) => [op, on ? 1 : 0, every, 2, 3, 1, 0, ...f, ...t, 0],
+    alarm: (slot, on, h, m, days) => [0xAB, days, h, m, on ? 2 : 0, on ? 10 : 0, on ? 2 : 0, 0, slot],
+    auth: pw => [0xD5, 1, ...[...pw].map((c, i) => c.charCodeAt(0) ^ 'UTE8'.charCodeAt(i))],
+    steps: b => { if (b.length < 18) return null; const y = u16(b, 1); if (!okDate(y, b[3], b[4]) || b[5] > 23) return null; return { day: key(y, b[3], b[4]), hour: b[5], total: u16(b, 6), run: u16(b, 11) }; },
+    hr: b => bins(b, 1, b[5] * 60, 6),
+    hrPush: b => { const y = u16(b, 2); return b.length >= 9 && okDate(y, b[4], b[5]) ? { ...at(y, b[4], b[5], b[6] * 60 + b[7] * 10), v: b[8] } : null; },
+    spo2: b => bins(b, 2, b[6] * 60 + b[7], 8),
+    stress: b => b.length >= 44 ? bins(b, 2, b[6] * 60 + b[7], 8, 3, 1) : [],
+    sleepRecs: b => { const r = []; for (let i = 1; i + 6 <= b.length; i += 6) r.push([b[i] * 60 + b[i + 1], b[i + 2], u16(b, i + 4)]); return r; },
+    // minutos relativos à meia-noite do dia em que a pessoa acorda (negativo = noite anterior)
+    sleepAbs: recs => { let prev = -1441, off = recs.length && recs[0][0] >= 720 ? -1440 : 0; return recs.map(([t, s, d]) => { t += off; while (t < prev) { t += 1440; off += 1440; } prev = t; return [t, s, d]; }).filter(r => r[2] > 0); },
+    features: b => { if (b.length < 20) return null; const w = {}; for (let n = 1, i = 17; n <= 6; n++, i -= 3) w[n] = b[i] << 16 | b[i + 1] << 8 | b[i + 2]; w[7] = u16(b, 0); return w; }
+  };
+})();
+
+/* ===== Dados ===== */
+const PRE = 'airband.v1.', $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const ls = { get(k, d) { try { const v = localStorage.getItem(PRE + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(PRE + k, JSON.stringify(v)); return true; } catch { return false; } } };
+let demo = null, cache = {}, dirty = new Set();
+const blank = () => ({ hr: Array(144).fill(null), sp: Array(144).fill(null), mo: Array(144).fill(null), st: Array(24).fill(null), sl: [] });
+const db = {
+  days() { if (demo) return Object.keys(demo).sort(); const out = new Set(Object.keys(cache)); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PRE + 'd.')) out.add(k.slice(PRE.length + 2)); } } catch {} return [...out].sort(); },
+  get(d) { if (demo) return demo[d] || null; if (!cache[d]) { const v = ls.get('d.' + d, null); if (!v) return null; cache[d] = { ...blank(), ...v }; } return cache[d]; },
+  edit(d) { if (!cache[d]) cache[d] = { ...blank(), ...ls.get('d.' + d, {}) }; dirty.add(d); clearTimeout(db.t); db.t = setTimeout(db.flush, 600); return cache[d]; },
+  flush() { clearTimeout(db.t); let ok = true; for (const d of dirty) ok = ls.set('d.' + d, cache[d]) && ok; dirty.clear(); if (!ok) note('Não consegui guardar os dados neste navegador. Exporte um backup agora.'); render(); }
+};
+const now = () => { const t = new Date(); return { day: P.key(t.getFullYear(), t.getMonth() + 1, t.getDate()), min: t.getHours() * 60 + t.getMinutes() }; };
+const shift = (d, n) => { const [y, m, a] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, a + n)); return P.key(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()); };
+const putBin = (field, s) => { if (s) db.edit(s.day)[field][Math.floor(s.min / 10)] = s.v; };
+
+/* ===== Bluetooth ===== */
+const uuid = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
+const SERVICES = ['55ff', '56ff', '57ff', '60ff', '180f', '180a', '180d', 'fff0', 'ffe0', 'fee7', 'ae00', '3802', 'fef5'];
+const ble = { dev: null, on: false, ch: {}, ver: '', feat: null, map: [], subs: new Set(), q: Promise.resolve(), sync: false, live: false, bye: false };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const limit = (p, ms, what) => { let t; return Promise.race([p, new Promise((_, r) => { t = setTimeout(() => r(new Error(what + ': sem resposta')), ms); })]).finally(() => clearTimeout(t)); };
+const queue = fn => { const p = ble.q.then(fn); ble.q = p.catch(() => {}); return p; };   // o iOS aceita uma operação por vez
+
+const logs = [];
+function log(kind, ch, body) { const t = new Date(), s = t.toTimeString().slice(0, 8) + '.' + String(t.getMilliseconds()).padStart(3, '0'); logs.push([s, kind, ch, body]); if (logs.length > 3000) logs.shift();
+  if (!$('p-diagnostico').hidden) addLog(logs.at(-1)); }
+function addLog([t, k, c, b]) { const e = document.createElement('div'), n = document.createElement('b'); n.textContent = { tx: '→ ', rx: '← ', i: '· ' }[k] + c; e.append(t + ' ', n, ' ' + b); const L = $('log'), end = L.scrollHeight - L.scrollTop - L.clientHeight < 40; L.append(e); while (L.children.length > 300) L.firstChild.remove(); if (end) L.scrollTop = L.scrollHeight; }
+
+async function send(bytes, ch = 'cmd') {
+  const c = ble.ch[ch]; if (!c) throw new Error('A pulseira não tem este canal');
+  const u = Uint8Array.from(bytes);
+  return queue(async () => { log('tx', ch === 'cmd' ? '33F1' : '34F1', P.hex(u)); const p = c.properties || {};
+    let f = p.writeWithoutResponse && c.writeValueWithoutResponse ? 'writeValueWithoutResponse' : p.write && c.writeValueWithResponse ? 'writeValueWithResponse' : 'writeValue';
+    if (!c[f]) f = 'writeValue';
+    await limit(c[f](u), 6000, 'Envio'); await wait(30); });
+}
+// envia e coleta respostas até done() ou até ficar em silêncio
+function ask(tx, { ch = 'cmd', done, idle = 3500, max = 60000 }) {
+  return new Promise((res, rej) => { const got = []; let t1, t2;
+    const end = ok => { clearTimeout(t1); clearTimeout(t2); ble.subs.delete(sub); res({ ok, got }); };
+    const arm = () => { clearTimeout(t1); t1 = setTimeout(() => end(false), idle); };
+    const sub = b => { if (b === null) return end(false); const r = done(b); if (r === undefined) return; got.push(b); r ? end(true) : arm(); };
+    ble.subs.add(sub); t2 = setTimeout(() => end(false), max);
+    send(tx, ch).then(arm, e => { end(false); rej(e); }); });
+}
+const echo = op => ({ done: b => b[0] === op ? true : undefined });
+
+function onPacket(ch, dv) {
+  const b = new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength)); if (!b.length) return;
+  log('rx', ch === 'cmd' ? '33F2' : '34F2', P.hex(b));
+  try { handle(ch, b); } catch (e) { log('i', 'erro', e.message); }
+  for (const s of [...ble.subs]) s(b);
+}
+let sleepBuf = null, spo2At = 0;
+function closeSleep() { if (sleepBuf?.recs.length) db.edit(sleepBuf.day).sl = P.sleepAbs(sleepBuf.recs); sleepBuf = null; }
+function handle(ch, b) {
+  switch (b[0]) {
+    case 0xA1: ble.ver = String.fromCharCode(...b.slice(b[1] === 1 ? 2 : 1)).replace(/[^\x20-\x7e]/g, ''); info(); break;
+    case 0xA2: if (b.length > 1) { $('batt').hidden = false; $('battv').textContent = Math.min(b[1], 100) + '%'; $('battl').textContent = b[2] === 1 ? 'carregando' : 'bateria'; } break;
+    case 0xB1: case 0xB2: { const s = b[1] === 0xFD ? null : P.steps(b); if (s) db.edit(s.day).st[s.hour] = s.total; break; }
+    case 0xF7: if (b.length === 18) P.hr(b).forEach(s => putBin('hr', s)); else if (b[1] === 3) { const s = P.hrPush(b); if (s && s.v && s.v < 255) putBin('hr', s); } break;
+    case 0xE5: if (b[1] === 0x11 && b.length >= 4) bpm(b[3]); break;
+    case 0x34: if (b[1] === 0xFA && b.length === 20) P.spo2(b).forEach(s => putBin('sp', s));
+      else if (b[1] === 0 && b.length >= 4) { const v = b[3]; if (v >= 60 && v <= 100) { putBin('sp', { ...now(), v }); if (spo2At) spo2End(`Oxigênio no sangue: ${v}%`); } else if (spo2At && Date.now() - spo2At > 8000) spo2End('A medição falhou. Deixe a pulseira firme, fique parado e tente de novo.'); } break;
+    case 0x31: if (b[1] === 1 && b.length >= 7) { closeSleep(); sleepBuf = { day: P.key(P.u16(b, 2), b[4], b[5]), recs: [] }; } else if (b[1] === 2) setTimeout(closeSleep, 300); break;
+    case 0x32: if (sleepBuf) sleepBuf.recs.push(...P.sleepRecs(b)); break;
+    case 0x44: if (b[1] === 0xFA && b.length >= 44) P.stress(b).forEach(s => putBin('mo', s)); break;
+  }
+}
+
+async function connect() {
+  if (!navigator.bluetooth) return note('Este navegador não tem Bluetooth. Abra esta página no app Bluefy.');
+  if (demo) { demo = null; render(); }
+  let dev;
+  try { dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES.map(uuid) }); }
+  catch (e) { log('i', 'escolha', e.name + ': ' + e.message); if (!/cancel|chosen|NotFound/i.test(e.name + e.message)) note('Não consegui abrir a lista de aparelhos: ' + e.message); return; }
+  if (ble.dev !== dev) { ble.dev?.removeEventListener('gattserverdisconnected', lost); ble.dev = dev; dev.addEventListener('gattserverdisconnected', lost); }
+  ble.bye = false; $('note').hidden = true;
+  try { await open(); } catch (e) { fail(e); }
+}
+async function open() {
+  state('Conectando…', true); log('i', 'conectar', ble.dev.name || 'sem nome');
+  ble.q = Promise.resolve();
+  const srv = await limit(ble.dev.gatt.connect(), 25000, 'Conexão');
+  state('Lendo os recursos da pulseira…', true); ble.ch = {}; ble.map = [];
+  for (const s of SERVICES) { let sv; try { sv = await limit(srv.getPrimaryService(uuid(s)), 8000, s); } catch (e) { if (!srv.connected) throw new Error('A pulseira caiu durante a conexão'); continue; }
+    let cs = []; try { cs = await limit(sv.getCharacteristics(), 8000, s); } catch {}
+    ble.map.push(s.toUpperCase() + ': ' + cs.map(c => c.uuid.slice(4, 8).toUpperCase() + '(' + ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter(k => c.properties?.[k]).map(k => ({ read: 'r', write: 'w', writeWithoutResponse: 'wn', notify: 'n', indicate: 'i' })[k]).join(' ') + ')').join(' '));
+    for (const c of cs) { const id = c.uuid.slice(4, 8).toLowerCase(), slot = { '33f1': 'cmd', '33f2': 'cmdN', '34f1': 'data', '34f2': 'dataN' }[id]; if (slot) ble.ch[slot] = c; } }
+  ble.map.forEach(m => log('i', 'serviço', m));
+  if (!ble.ch.cmd || !ble.ch.cmdN) { ble.bye = true; const seen = ble.map.length; ble.dev.gatt.disconnect();
+    throw new Error(ble.ch.data ? 'Esta pulseira fala outra versão do protocolo (GloryFitPro). Copie o relatório em Diagnóstico e envie ao Claude.' : seen ? 'Este aparelho não respondeu como uma pulseira GloryFit. Confira se escolheu o certo ou copie o relatório em Diagnóstico.' : 'Não encontrei os serviços da pulseira. Confira se escolheu o aparelho certo e tente de novo.'); }
+  for (const [k, c] of [['cmd', ble.ch.cmdN], ['data', ble.ch.dataN]]) if (c) {
+    if (c._f) c.removeEventListener('characteristicvaluechanged', c._f);
+    c._f = e => onPacket(k, e.target.value); c.addEventListener('characteristicvaluechanged', c._f); await limit(c.startNotifications(), 8000, 'Notificações'); }
+  try { const v = await limit(ble.ch.cmd.readValue(), 4000, 'Recursos'), b = new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)); log('i', 'recursos', P.hex(b)); ble.feat = P.features(b); } catch (e) { ble.feat = null; log('i', 'recursos', e.message); }
+  if (ble.feat && ble.feat[1] & 1) await login();
+  ble.on = true; ble.retry = 0; state(); info();
+  await ask([0xA1], echo(0xA1)); await ask([0xA2], echo(0xA2)); await ask(P.time(), echo(0xA3));
+  await syncAll();
+}
+async function login() {   // alguns modelos pedem uma senha antes de responder
+  const r = await ask(P.auth(ls.get('pw', '1234')), echo(0xD5)), c = r.got[0]?.[1];
+  if (c !== undefined && c !== 1) { ble.bye = true; ble.dev.gatt.disconnect(); throw new Error('A pulseira pediu um código de pareamento, que este app ainda não trata. Copie o relatório em Diagnóstico e envie ao Claude.'); }
+}
+async function lost() {
+  log('i', 'conexão', 'encerrada'); const was = ble.on; ble.on = false; ble.live = false; spo2At = 0; $('strap').classList.remove('live'); closeSleep(); for (const s of [...ble.subs]) s(null); state();
+  if (ble.bye || !was || ble.retry) return;
+  for (ble.retry = 1; ble.retry <= 3; ble.retry++) { state(`Conexão perdida. Tentando de novo (${ble.retry} de 3)…`, true); await wait(ble.retry * 2500); if (ble.bye) break; try { await open(); return; } catch (e) { log('i', 'reconectar', e.message); if (ble.on) return; } }
+  ble.retry = 0; state(); note('A conexão com a pulseira caiu. Aproxime o iPhone e toque em Conectar.');
+}
+function fail(e) { log('i', 'erro', e.message); ble.on = ble.on && ble.dev?.gatt.connected; state(); note(e.message); }
+
+async function syncAll() {
+  if (ble.sync || !ble.on) return; ble.sync = true; state();
+  const f4 = ble.feat ? ble.feat[4] : 0, miss = [];
+  const jobs = [
+    ['passos', [0xB2, 0xFA], 'cmd', b => b[0] !== 0xB2 ? undefined : b[1] === 0xFD],
+    ['batimentos', f4 & 0x2000 ? [0xF7, 0xFA, 0, 0, 0, 0, 0, 0] : [0xF7, 0xFA], 'cmd', b => b[0] !== 0xF7 ? undefined : b[1] === 0xFD],
+    ['sono', [0x31, 1], 'cmd', b => b[0] === 0x32 ? false : b[0] !== 0x31 ? undefined : b[1] === 2],
+    ['oxigênio', [0x34, 0xFA], 'cmd', b => b[0] !== 0x34 || b[1] !== 0xFA ? undefined : b[2] === 0xFD],
+    ['estresse', [0x44, 0xFA], 'cmd', b => b[0] !== 0x44 || b[1] !== 0xFA ? undefined : b[2] === 0xFD]];
+  try { for (const [n, tx, ch, done] of jobs) { if (!ble.on) break; state(`Baixando ${n}…`, true); const r = await ask(tx, { ch, done }); if (!r.got.length) miss.push(n); log('i', n, r.got.length + ' pacotes' + (r.ok ? '' : ', sem fim')); }
+    await wait(350); closeSleep(); if (ble.on) ls.set('last', Date.now()); }
+  catch (e) { note('A sincronização parou: ' + e.message); }
+  ble.sync = false; db.flush(); state();
+  const m = miss.filter(n => n !== 'estresse'); if (m.length && ble.on) note(`A pulseira não respondeu sobre: ${m.join(', ')}. O relatório em Diagnóstico ajuda a descobrir o motivo.`);
+}
+
+let trace = [];
+function bpm(v) { if (!v || v === 255) return; const first = !trace.length; trace.push(v); if (trace.length > 120) trace.shift(); $('bpm').textContent = v; $('bpml').textContent = 'bpm agora'; if (first) $('strap').classList.add('live'); drawTrace(trace); clearTimeout(bpm.t); bpm.t = setTimeout(() => { trace = []; $('strap').classList.remove('live'); pod(); }, 15000); }
+async function live() {
+  if (ble.live) { ble.live = false; state(); return send([0xE5, 0]); }
+  ble.live = true; state(); $('bpml').textContent = 'medindo…';
+  await send([0xD6, 2]); await wait(1500); if (!ble.live) return; await send([0xE5, 0x11]);
+  setTimeout(() => { if (ble.live && !trace.length) note('Ainda sem leitura. Confira se a pulseira está justa no pulso.'); }, 30000);
+}
+async function spot() { spo2At = Date.now(); state(); clearTimeout(spot.t); spot.t = setTimeout(() => spo2At && spo2End('A pulseira não devolveu o resultado. Tente de novo, parado e com a pulseira justa.'), 90000); note('Medindo oxigênio. Leva cerca de 1 minuto; mantenha o braço parado.'); await send([0x34, 0x11]); }
+function spo2End(m) { spo2At = 0; clearTimeout(spot.t); state(); note(m); }
+
+/* ===== Tela ===== */
+function note(m) { $('notet').textContent = m; $('noteb').textContent = demo ? 'Sair do exemplo' : 'Fechar'; $('note').hidden = false; }
+function state(msg, busy) {
+  const last = ls.get('last', 0);
+  $('status').textContent = msg || (ble.on ? `Conectada a ${ble.dev.name || 'pulseira'}` : last ? 'Última sincronização: ' + new Date(last).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Desconectada');
+  $('bConn').textContent = ble.on ? 'Desconectar' : 'Conectar pulseira'; $('bConn').disabled = !!busy && !ble.on; $('bConn').classList.toggle('main', !ble.on);
+  for (const i of ['bSync', 'bLive', 'bSpo2']) $(i).hidden = !ble.on;
+  $('bSync').disabled = ble.sync; $('bSync').classList.add('main'); $('bLive').textContent = ble.live ? 'Parar medição' : 'Medir batimentos'; $('bSpo2').disabled = !!spo2At || ble.sync;
+  document.querySelectorAll('.need').forEach(e => { e.disabled = !ble.on || ble.sync; });
+}
+function info() { if (ble.dev) $('devinfo').textContent = `${ble.dev.name || 'Pulseira'}${ble.ver ? ', firmware ' + ble.ver : ''}. A pulseira não informa os ajustes atuais: os campos mostram o que você enviou por aqui da última vez.`; }
+
+let cur = now().day, range = 7;
+const nf = n => Math.round(n).toLocaleString('pt-BR'), hm = m => { m = ((m % 1440) + 1440) % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }, dur = m => m < 60 ? `${m} min` : `${m / 60 | 0} h ${String(m % 60).padStart(2, '0')}`;
+const vals = a => a.filter(v => v), avg = a => a.reduce((x, y) => x + y, 0) / a.length, date = (d, o) => new Date(d + 'T12:00').toLocaleDateString('pt-BR', o);
+const stages = () => ls.get('slmap', 'a') === 'b' ? { 1: 0, 2: 1, 3: 2, 4: 3 } : { 1: 0, 2: 1, 4: 2, 3: 3 }, SN = ['Profundo', 'Leve', 'REM', 'Acordado'];
+function sum(d) { const o = db.get(d); if (!o) return null; const h = vals(o.hr), s = vals(o.sp), m = stages(), z = [0, 0, 0, 0]; for (const [, st, du] of o.sl) if (m[st] !== undefined) z[m[st]] += du; const st = o.st.filter(v => v !== null);
+  return { steps: st.length ? st.reduce((a, b) => a + b, 0) : null, hr: h.length ? [Math.min(...h), avg(h), Math.max(...h)] : null, sp: s.length ? [Math.min(...s), avg(s)] : null, z, sleep: z[0] + z[1] + z[2] }; }
+
+/* gráficos: desenhados na largura real; toque mostra o valor no canto do título */
+const S = (t, a, x = '') => `<${t} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')}>${x}</${t}>`;
+function plot(box, { title, rest, h = 150, lo, hi, ticks, x0 = 0, x1 = 1440, xt, body, pick, left = 40 }) {
+  box.innerHTML = `<div class="ch"><h3>${esc(title)}</h3><output></output></div><svg role="img" aria-label="${esc(title + ': ' + rest)}" height="${h}"></svg>`;
+  const svg = box.querySelector('svg'), out = box.querySelector('output'); out.textContent = rest;
+  const w = svg.clientWidth || 340, L = left, B = h - 24, X = v => L + (v - x0) / (x1 - x0) * (w - L - 2), Y = v => B - (v - lo) / (hi - lo) * (B - 8);
+  let g = ''; for (const [v, t] of ticks) g += S('line', { x1: L, x2: w, y1: Y(v), y2: Y(v), stroke: 'var(--line)' }) + S('text', { x: 0, y: Y(v) + 4 }, esc(t ?? v));
+  xt.forEach(([v, t], i) => { g += S('text', { x: X(v), y: h - 4, 'text-anchor': i === 0 && X(v) < L + 14 ? 'start' : X(v) > w - 20 ? 'end' : 'middle' }, esc(t)); });
+  svg.innerHTML = g + body(X, Y, B) + S('line', { class: 'cur', y1: 4, y2: B, stroke: 'var(--ink)', 'stroke-width': 1, visibility: 'hidden' });
+  const c = svg.querySelector('.cur'), move = e => { const r = svg.getBoundingClientRect(), v = x0 + (e.clientX - r.left - L) / (w - L - 2) * (x1 - x0), p = pick(Math.max(x0, Math.min(x1, v))); if (!p) return; out.textContent = p[1]; c.setAttribute('x1', X(p[0])); c.setAttribute('x2', X(p[0])); c.setAttribute('visibility', 'visible'); }, off = () => { out.textContent = rest; c.setAttribute('visibility', 'hidden'); };
+  svg.onpointerdown = svg.onpointermove = move; svg.onpointerleave = svg.onpointercancel = off;
+}
+const col = (x, w, y, b, c) => { const r = Math.min(4, w / 2, b - y); return b - y < .5 ? '' : `<path d="M${x} ${b}V${y + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${b}z" fill="${c}"/>`; };
+const H24 = [[0, '0h'], [360, '6h'], [720, '12h'], [1080, '18h'], [1440, '24h']];
+function line(a, c, X, Y) { let d = '', pts = '', prev = -9; a.forEach((v, i) => { if (!v) return; const x = X(i * 10), y = Y(v); if (i - prev > 6) { d += `M${x} ${y}`; } else d += `L${x} ${y}`; if (i - prev > 6 && !a.slice(i + 1, i + 7).some(Boolean)) pts += `<circle cx="${x}" cy="${y}" r="4" fill="${c}"/>`; prev = i; }); return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` + pts; }
+const near = (a, m) => { let b = -1; a.forEach((v, i) => { if (v && (b < 0 || Math.abs(i * 10 - m) < Math.abs(b * 10 - m))) b = i; }); return b; };
+const nice = v => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map(k => k * p).find(k => k >= v); };
+
+function render() {
+  const o = db.get(cur), s = sum(cur), any = db.days().length > 0, td = now().day;
+  $('dName').textContent = cur === td ? 'Hoje' : cur === shift(td, -1) ? 'Ontem' : date(cur, { weekday: 'short', day: 'numeric', month: 'short' });
+  $('dNext').disabled = cur >= td; $('dPrev').disabled = !any || cur <= db.days()[0]; $('empty').hidden = any; document.querySelector('.daybar').hidden = !any;
+  const D = $('day'); D.innerHTML = ''; pod();
+  if (any && !o) D.innerHTML = '<p class="none">Nenhum dado guardado neste dia.</p>';
+  if (o) {
+    const p = ls.get('prof', null), km = p && s.steps ? s.steps * p.h * .415 / 1e5 : 0, goal = p?.goal || 8000;
+    const fig = (c, n, v, sub) => `<div style="--c:var(--${c})"><span>${n}</span><b>${v}</b><small>${sub}</small></div>`;
+    D.innerHTML = `<div class="figs">` +
+      fig('hr', 'Batimentos', s.hr ? `${nf(s.hr[1])} <i>bpm</i>` : '--', s.hr ? `média; de ${s.hr[0]} a ${s.hr[2]}` : 'sem medidas') +
+      fig('steps', 'Passos', s.steps === null ? '--' : nf(s.steps), s.steps === null ? 'sem medidas' : `${nf(s.steps / goal * 100)}% da meta${km ? `, cerca de ${km.toFixed(1).replace('.', ',')} km` : ''}`) +
+      fig('sleep', 'Sono', s.sleep ? dur(s.sleep) : '--', s.sleep ? `${dur(s.z[0])} de sono profundo` : 'sem registro') +
+      fig('spo2', 'Oxigênio', s.sp ? `${nf(s.sp[1])}<i>%</i>` : '--', s.sp ? `média; mínimo ${s.sp[0]}%` : 'sem medidas') + `</div>`;
+    const add = () => { const e = document.createElement('div'); e.className = 'chart'; D.append(e); return e; };
+    if (s.hr) { const lo = Math.floor((s.hr[0] - 5) / 20) * 20, hi = Math.ceil((s.hr[2] + 5) / 20) * 20, tk = []; for (let v = lo; v <= hi; v += hi - lo > 100 ? 40 : 20) tk.push([v]);
+      plot(add(), { title: 'Batimentos', rest: 'bpm, a cada 10 min', h: 180, lo, hi, ticks: tk, xt: H24, body: (X, Y) => line(o.hr, 'var(--hr)', X, Y), pick: m => { const i = near(o.hr, m); return [i * 10, `${hm(i * 10)}  ${o.hr[i]} bpm`]; } }); }
+    if (s.steps !== null) { const hi = nice(Math.max(...o.st, 100));
+      plot(add(), { title: 'Passos por hora', rest: 'passos', h: 140, lo: 0, hi, ticks: [[0], [hi / 2, nf(hi / 2)], [hi, nf(hi)]], xt: H24, body: (X, Y, B) => o.st.map((v, i) => v ? col(X(i * 60) + 1, Math.min(24, X(60) - X(0) - 2), Y(v), B, 'var(--steps)') : '').join(''), pick: m => { const i = Math.min(23, m / 60 | 0); return [i * 60 + 30, `${i}h às ${i + 1}h  ${nf(o.st[i] || 0)} passos`]; } }); }
+    if (o.sl.length) { const map = stages(), a = o.sl[0][0], z = o.sl.at(-1)[0] + o.sl.at(-1)[2], row = i => 3.5 - [3, 2, 1, 0][i], xt = []; const st = z - a > 420 ? 120 : 60; for (let v = Math.ceil(a / st) * st; v <= z; v += st) xt.push([v, hm(v).slice(0, 2).replace(/^0/, '') + 'h']);
+      plot(add(), { title: 'Sono', rest: `${hm(a)} às ${hm(z)}`, h: 176, lo: 0, hi: 4, left: 78, ticks: SN.map((n, i) => [row(i), n]), x0: a, x1: z, xt,
+        body: (X, Y) => o.sl.map(([t, k, d]) => map[k] === undefined ? '' : S('rect', { x: X(t), y: Y(row(map[k])) - 11, width: Math.max(2, X(t + d) - X(t) - 1), height: 22, rx: Math.min(4, Math.max(1, (X(t + d) - X(t)) / 3)), fill: map[k] === 3 ? 'var(--awake)' : 'var(--sleep)' })).join(''),
+        pick: m => { const r = o.sl.findLast(r => r[0] <= m) || o.sl[0]; return [r[0] + r[2] / 2, `${hm(r[0])}  ${SN[map[r[1]]] || 'Outro'}, ${dur(r[2])}`]; } });
+      const e = document.createElement('p'); e.className = 'soft'; e.style.margin = '-18px 0 28px'; e.textContent = SN.map((n, i) => `${n} ${dur(s.z[i])}`).join('  ·  '); D.append(e); }
+    if (s.sp) { const lo = Math.min(90, Math.floor((s.sp[0] - 1) / 5) * 5); plot(add(), { title: 'Oxigênio no sangue', rest: '%', h: 130, lo, hi: 100, ticks: [[lo], [(lo + 100) / 2], [100]], xt: H24, body: (X, Y) => o.sp.map((v, i) => v ? `<circle cx="${X(i * 10)}" cy="${Y(v)}" r="4" fill="var(--spo2)" stroke="var(--bg)" stroke-width="1"/>` : '').join(''), pick: m => { const i = near(o.sp, m); return [i * 10, `${hm(i * 10)}  ${o.sp[i]}%`]; } }); }
+    if (vals(o.mo).length) plot(add(), { title: 'Estresse', rest: 'índice da pulseira (experimental)', h: 130, lo: 0, hi: 100, ticks: [[0], [50], [100]], xt: H24, body: (X, Y) => line(o.mo, 'var(--stress)', X, Y), pick: m => { const i = near(o.mo, m); return [i * 10, `${hm(i * 10)}  ${o.mo[i]}`]; } });
+    const rows = [...Array(24).keys()].map(h => { const a = vals(o.hr.slice(h * 6, h * 6 + 6)), q = vals(o.sp.slice(h * 6, h * 6 + 6)); return !a.length && !q.length && !o.st[h] ? '' : `<tr><td>${h}h</td><td>${a.length ? nf(avg(a)) : '--'}</td><td>${a.length ? Math.min(...a) + '–' + Math.max(...a) : '--'}</td><td>${o.st[h] === null ? '--' : nf(o.st[h])}</td><td>${q.length ? nf(avg(q)) + '%' : '--'}</td></tr>`; }).join('');
+    if (rows) D.insertAdjacentHTML('beforeend', `<details><summary>Ver números por hora</summary><table><tr><th>Hora</th><th>bpm</th><th>mín–máx</th><th>Passos</th><th>Oxig.</th></tr>${rows}</table></details>`);
+  }
+  if (!$('p-historico').hidden) history_();
+}
+function history_() {
+  const end = now().day, ds = [...Array(range).keys()].map(i => shift(end, i - range + 1)), ss = ds.map(sum), H = $('hist'); H.innerHTML = '';
+  if (!ss.some(Boolean)) { H.innerHTML = '<p class="none">Nenhum dado neste período. Conecte a pulseira para sincronizar.</p>'; return; }
+  const goal = ls.get('prof', {})?.goal || 8000, lab = d => date(d, { day: 'numeric', month: 'short' }).replace('.', ''), idx = m => Math.min(range - 1, Math.floor(m)), n = range;
+  const xt = n === 7 ? ds.map((d, i) => [i + .5, date(d, { weekday: 'short' }).replace('.', '')]) : [0, .25, .5, .75, 1].map(f => { const i = Math.round(f * (n - 1)); return [i + .5, date(ds[i], { day: 'numeric', month: 'numeric' })]; });
+  const add = o => { const e = document.createElement('div'); e.className = 'chart'; H.append(e); plot(e, { x0: 0, x1: n, xt, h: 170, ...o }); };
+  const bw = X => Math.min(24, Math.max(2, X(1) - X(0) - 2)), bx = (X, i) => X(i + .5) - bw(X) / 2;
+  const mean = f => { const a = ss.map(s => s && f(s)).filter(v => v); return a.length ? avg(a) : 0; };
+  if (mean(s => s.steps)) { const hi = nice(Math.max(goal, ...ss.map(s => s?.steps || 0))); add({ title: 'Passos', rest: `média de ${nf(mean(s => s.steps))} por dia`, lo: 0, hi, left: 48, ticks: [[0], [hi / 2, nf(hi / 2)], [hi, nf(hi)]], body: (X, Y, B) => ss.map((s, i) => s?.steps ? col(bx(X, i), bw(X), Y(s.steps), B, 'var(--steps)') : '').join('') + S('line', { x1: X(0), x2: X(n), y1: Y(goal), y2: Y(goal), stroke: 'var(--soft)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }) + S('text', { x: X(n), y: Y(goal) - 6, 'text-anchor': 'end', style: 'fill:var(--ink);stroke:var(--bg);stroke-width:4px;paint-order:stroke' }, `meta ${nf(goal)}`), pick: m => { const i = idx(m); return [i + .5, `${lab(ds[i])}  ${ss[i]?.steps ? nf(ss[i].steps) : 'sem dado'}`]; } }); }
+  if (mean(s => s.sleep)) { const hi = Math.max(8, Math.ceil(Math.max(...ss.map(s => s?.sleep || 0)) / 120) * 2); add({ title: 'Sono', rest: `média de ${dur(Math.round(mean(s => s.sleep)))}`, lo: 0, hi, ticks: [[0, '0 h'], [hi / 2, hi / 2 + ' h'], [hi, hi + ' h']], body: (X, Y, B) => ss.map((s, i) => s?.sleep ? col(bx(X, i), bw(X), Y(s.sleep / 60), B, 'var(--sleep)') : '').join(''), pick: m => { const i = idx(m); return [i + .5, `${lab(ds[i])}  ${ss[i]?.sleep ? dur(ss[i].sleep) : 'sem dado'}`]; } }); }
+  const hs = ss.filter(s => s?.hr); if (hs.length) { const lo = Math.floor((Math.min(...hs.map(s => s.hr[0])) - 5) / 20) * 20, hi = Math.ceil((Math.max(...hs.map(s => s.hr[2])) + 5) / 20) * 20, tk = []; for (let v = lo; v <= hi; v += hi - lo > 100 ? 40 : 20) tk.push([v]);
+    add({ title: 'Batimentos', rest: 'mín. a máx. e média', lo, hi, ticks: tk, body: (X, Y) => ss.map((s, i) => { if (!s?.hr) return ''; const w = Math.min(12, bw(X)), x = X(i + .5); return S('rect', { x: x - w / 2, width: w, y: Y(s.hr[2]), height: Math.max(2, Y(s.hr[0]) - Y(s.hr[2])), rx: w / 2, fill: 'var(--hr)', opacity: .35 }) + S('circle', { cx: x, cy: Y(s.hr[1]), r: Math.min(5, w / 2 + 1), fill: 'var(--hr)' }); }).join(''), pick: m => { const i = idx(m), s = ss[i]?.hr; return [i + .5, `${lab(ds[i])}  ${s ? `${s[0]} a ${s[2]}, média ${nf(s[1])}` : 'sem dado'}`]; } }); }
+  H.insertAdjacentHTML('beforeend', `<details><summary>Ver números por dia</summary><table><tr><th>Dia</th><th>Passos</th><th>Sono</th><th>bpm</th><th>Oxig.</th></tr>${ds.map((d, i) => ss[i] ? `<tr><td>${lab(d)}</td><td>${ss[i].steps === null ? '--' : nf(ss[i].steps)}</td><td>${ss[i].sleep ? dur(ss[i].sleep) : '--'}</td><td>${ss[i].hr ? nf(ss[i].hr[1]) : '--'}</td><td>${ss[i].sp ? nf(ss[i].sp[1]) + '%' : '--'}</td></tr>` : '').reverse().join('')}</table></details>`);
+}
+function drawTrace(a) { const s = $('trace'), w = s.clientWidth, x1 = document.querySelector('.pod').offsetLeft + 4, v = vals(a); if (v.length < 2) { s.innerHTML = ''; return; } const lo = Math.min(...v) - 3, hi = Math.max(...v) + 3; s.innerHTML = `<path d="${v.map((y, i) => `${i ? 'L' : 'M'}${(i / (v.length - 1) * x1).toFixed(1)} ${(76 - (y - lo) / (hi - lo) * 64).toFixed(1)}`).join('')}" fill="none" stroke="#ff6b61" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`; }
+function pod() { if (trace.length) return drawTrace(trace); const ds = db.days(); let o = null, d; for (d of ds.reverse()) if ((o = db.get(d)) && vals(o.hr).length) break; else o = null; if (!o) { $('bpm').textContent = '--'; $('bpml').textContent = ble.live ? 'medindo…' : 'bpm'; drawTrace([]); return; } const i = o.hr.findLastIndex(Boolean); $('bpm').textContent = o.hr[i]; $('bpml').textContent = ble.live ? 'medindo…' : (d === now().day ? 'bpm às ' + hm(i * 10) : 'bpm em ' + date(d, { day: 'numeric', month: 'numeric' })); drawTrace(o.hr); }
+
+function makeDemo() { const out = {}, t = now(); let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 30; k++) { const o = blank(), lim = k ? 1440 : t.min; let x = 58;
+    for (let i = 0; i * 10 <= lim && i < 144; i++) { const h = i / 6, base = h < 6.5 ? 54 : h < 8 ? 78 : h < 18 ? 74 : h < 19 ? 118 : 68; x += (base - x) * .35 + (r() - .5) * 11; o.hr[i] = Math.round(x); if (i % 6 === 3) o.sp[i] = 95 + Math.round(r() * 4); }
+    for (let h = 0; h * 60 <= lim && h < 24; h++) o.st[h] = h < 7 ? 0 : Math.round(r() * (h === 18 ? 4200 : h === 7 || h === 12 ? 1500 : 700));
+    let m = -70 + Math.round(r() * 50); const seq = [2, 1, 2, 4, 2, 1, 3, 2, 4, 2, 1, 2, 4, 3, 2, 4, 2]; for (const s of seq) { const d = s === 3 ? 2 + (r() * 6 | 0) : 14 + (r() * 32 | 0); o.sl.push([m, s, d]); m += d; }
+    out[shift(t.day, -k)] = o; } return out; }
+
+/* ===== Exportar ===== */
+function csv() { const L = ['data_hora;medida;valor;unidade'], add = (d, m, n, v, u) => L.push(`${m < 0 ? shift(d, -1) : d} ${hm(m)};${n};${v};${u}`), map = stages();
+  for (const d of db.days()) { const o = db.get(d); if (!o) continue; o.st.forEach((v, i) => v !== null && add(d, i * 60, 'passos', v, 'passos na hora')); o.hr.forEach((v, i) => v && add(d, i * 10, 'batimentos', v, 'bpm')); o.sp.forEach((v, i) => v && add(d, i * 10, 'oxigenio', v, '%')); o.mo.forEach((v, i) => v && add(d, i * 10, 'estresse', v, 'indice')); o.sl.forEach(([t, s, u]) => add(d, t, 'sono ' + (SN[map[s]] || 'outro').toLowerCase(), u, 'min')); }
+  return '\ufeff' + L.join('\r\n'); }
+async function save(name, text, type) { const f = new File([text], name, { type });
+  try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return 'Pronto.'; } } catch (e) { if (e.name === 'AbortError') return ''; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return `Arquivo ${name} gerado. Se nada abrir, use “Copiar CSV”.`; }
+async function copy(text, box) { try { await navigator.clipboard.writeText(text); return true; } catch { if (box) { box.hidden = false; box.value = text; box.focus(); box.select(); } return false; } }
+const report = () => ['Relatório Airband', `Aparelho: ${ble.dev?.name || '-'}`, `Firmware: ${ble.ver || '-'}`, `Recursos: ${ble.feat ? Object.entries(ble.feat).map(([k, v]) => `F${k}=${v.toString(16).toUpperCase()}`).join(' ') : '-'}`, `Navegador: ${navigator.userAgent}`, 'Serviços:', ...ble.map, 'Registro:', ...logs.slice(-1500).map(l => `${l[0]} ${l[1] === 'tx' ? '>' : l[1] === 'rx' ? '<' : '*'} ${l[2]} ${l[3]}`)].join('\n');
+
+/* ===== Eventos ===== */
+{
+  const run = (id, res, fn) => async e => { e?.preventDefault(); const r = $(res); r.textContent = 'Enviando…'; try { r.textContent = await fn(); } catch (x) { r.textContent = 'Não foi enviado: ' + x.message; } };
+  const conf = async list => { let n = 0; for (const tx of list) if ((await ask(tx, echo(tx[0]))).ok) n++; return n === list.length ? 'Enviado, e a pulseira confirmou.' : n ? 'Enviado, mas a pulseira confirmou só uma parte.' : 'Enviado, mas a pulseira não confirmou. Confira nela se o ajuste valeu.'; };
+  const num = i => Number($(i).value) || 0, hhmm = i => $(i).value.split(':').map(Number);
+  $('bConn').onclick = () => { if (ble.on) { ble.bye = true; ble.dev.gatt.disconnect(); } else connect(); };
+  $('bSync').onclick = () => syncAll();
+  $('bLive').onclick = () => live().catch(fail); $('bSpo2').onclick = () => spot().catch(e => { spo2At = 0; fail(e); });
+  $('noteb').onclick = () => { $('note').hidden = true; if (demo) { demo = null; cur = now().day; render(); } };
+  $('bDemo').onclick = () => { demo = makeDemo(); render(); note('Estes são dados de exemplo, não os seus.'); };
+  $('dPrev').onclick = () => { cur = shift(cur, -1); render(); }; $('dNext').onclick = () => { cur = shift(cur, 1); render(); };
+  $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; for (const x of $('tabs').children) { const on = x === b; on ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'); $('p-' + x.dataset.p).hidden = !on; } if (b.dataset.p === 'diagnostico') { $('log').innerHTML = ''; logs.slice(-300).forEach(addLog); } render(); scrollTo(0, 0); };
+  $('range').onclick = e => { const b = e.target.closest('button'); if (!b) return; range = +b.dataset.n; for (const x of $('range').children) x.setAttribute('aria-pressed', x === b); history_(); };
+
+  $('bFind').onclick = run('', 'rFind', async () => { await send([0xAB, 0, 0, 0, 1, 2, 7, 1]); return 'Comando enviado. A pulseira deve vibrar.'; });
+  $('fAuto').onsubmit = run('', 'rAuto', async () => { const v = num('aSp'), hr = $('aHr').checked; ls.set('auto', { hr, v }); const l = [[0xF7, hr ? 1 : 2], [0x34, 3, v ? 1 : 0, 0, v || 10]]; if (v) l.push([0x34, 4, 1, 0, 1, 23, 59]); return conf(l); });
+  $('fProf').onsubmit = run('', 'rProf', async () => { const p = { h: num('uH'), w: num('uW'), age: num('uA'), sex: num('uS'), goal: num('uG'), hi: num('uHi'), lo: num('uLo') }; ls.set('prof', p); const r = await conf([P.profile(p), P.goal(p.goal)]); render(); return r; });
+  $('fRem').onsubmit = run('', 'rRem', async () => { const f = hhmm('rF'), t = hhmm('rT'); ls.set('rem', { mv: $('rMv').checked, mvi: num('rMvI'), wa: $('rWa').checked, wai: num('rWaI'), f: $('rF').value, t: $('rT').value }); return conf([P.reminder(0xD3, $('rMv').checked, num('rMvI'), f, t), P.reminder(0xD4, $('rWa').checked, num('rWaI'), f, t)]); });
+  $('alD').innerHTML = [['S', 'segunda', 2], ['T', 'terça', 4], ['Q', 'quarta', 8], ['Q', 'quinta', 16], ['S', 'sexta', 32], ['S', 'sábado', 64], ['D', 'domingo', 1]].map(([l, n, v]) => `<label><input type="checkbox" value="${v}" aria-label="${n}" ${v > 1 && v < 64 ? 'checked' : ''}><span aria-hidden="true">${l}</span></label>`).join('');
+  const al = on => run('', 'rAl', async () => { const d = [...document.querySelectorAll('#alD :checked')].reduce((a, e) => a + +e.value, 0); if (!d) return 'Escolha ao menos um dia.'; const [h, m] = hhmm('alT'); await send(P.alarm(num('alN'), on, h, m, d)); return on ? 'Comando enviado. Teste antes de confiar no alarme.' : 'Comando de desligar enviado.'; });
+  $('fAl').onsubmit = al(true); $('alOff').onclick = al(false);
+
+  $('bProbe').onclick = run('', 'rDiag', async () => { const q = ['A1', 'A101', 'A2', 'BB', 'DBAA', 'AFAA', 'BE01', 'BE02', '440F', '44FA', '51AA', 'F9AA', 'FDAA', '34AA', 'C8FA', 'FDFA']; let n = 0; for (const h of q) { const b = P.unhex(h), r = await ask(b, { done: x => x[0] === b[0] ? false : undefined, idle: 1200, max: 8000 }); if (r.got.length) n++; } return `Teste concluído: ${n} de ${q.length} consultas tiveram resposta. Agora copie o relatório.`; });
+  $('bRep').onclick = async () => { $('rDiag').textContent = await copy(report(), $('repTxt')) ? 'Relatório copiado.' : 'Selecione e copie o texto abaixo.'; };
+  $('bClr').onclick = () => { logs.length = 0; $('log').innerHTML = ''; };
+  $('fRaw').onsubmit = run('', 'rDiag', async () => { const b = P.unhex($('rawH').value), c = $('rawC').value; if (!b) return 'Escreva pares hexadecimais, como 34 FA.'; if (c === 'cmd' && [0xAD, 0x27].includes(b[0])) return 'Bloqueado: este comando apaga ou regrava a pulseira.'; await send(b, c); return 'Enviado. Veja a resposta no registro.'; });
+  $('slMap').value = ls.get('slmap', 'a'); $('slMap').onchange = e => { ls.set('slmap', e.target.value); render(); };
+
+  const name = x => `airband-${now().day}.${x}`, D = async f => { $('rData').textContent = demo ? 'Saia do exemplo primeiro.' : !db.days().length ? 'Ainda não há dados para exportar.' : await f(); };
+  $('bCsv').onclick = () => D(() => save(name('csv'), csv(), 'text/csv'));
+  $('bCopy').onclick = () => D(async () => await copy(csv().slice(1)) ? 'CSV copiado.' : 'O navegador não deixou copiar.');
+  $('bJson').onclick = () => D(() => save(name('json'), JSON.stringify({ app: 'airband', v: 1, prof: ls.get('prof', null), days: Object.fromEntries(db.days().map(d => [d, db.get(d)])) }), 'application/json'));
+  $('bImp').onclick = () => $('fImp').click();
+  $('fImp').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); if (j.app !== 'airband' || !j.days) throw 0; demo = null; $('note').hidden = true; let n = 0; const num = (a, len) => Array.from({ length: len }, (_, i) => typeof a?.[i] === 'number' ? a[i] : null);
+      for (const [d, o] of Object.entries(j.days)) { if (!/^\d{4}-\d\d-\d\d$/.test(d)) continue; const t = db.edit(d), b = { hr: num(o.hr, 144), sp: num(o.sp, 144), mo: num(o.mo, 144), st: num(o.st, 24) }; for (const k in b) b[k].forEach((v, i) => { if (t[k][i] === null) t[k][i] = v; }); if (!t.sl.length && Array.isArray(o.sl)) t.sl = o.sl.filter(r => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite)); n++; }
+      db.flush(); $('rData').textContent = `${n} dias restaurados.`; } catch { $('rData').textContent = 'Este arquivo não é um backup do Airband.'; } };
+  let arm = 0; $('bDel').onclick = () => { if (Date.now() - arm > 5000) { arm = Date.now(); $('rData').textContent = 'Toque em “Apagar tudo” de novo para confirmar. Os dados que ainda estão na pulseira não são apagados.'; return; } arm = 0; db.days().forEach(d => { try { localStorage.removeItem(PRE + 'd.' + d); } catch {} }); demo = null; cache = {}; dirty.clear(); $('rData').textContent = 'Dados apagados deste navegador.'; render(); };
+
+  const p = ls.get('prof', null); if (p) for (const [i, k] of [['uH', 'h'], ['uW', 'w'], ['uA', 'age'], ['uS', 'sex'], ['uG', 'goal'], ['uHi', 'hi'], ['uLo', 'lo']]) $(i).value = p[k] || '';
+  const a = ls.get('auto', null); if (a) { $('aHr').checked = a.hr; $('aSp').value = a.v; }
+  const m = ls.get('rem', null); if (m) { $('rMv').checked = m.mv; $('rMvI').value = m.mvi; $('rWa').checked = m.wa; $('rWaI').value = m.wai; $('rF').value = m.f; $('rT').value = m.t; }
+  let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; render(); } });
+  addEventListener('pagehide', () => { if (dirty.size) db.flush(); });
+  state(); render();
+  if (!navigator.bluetooth) note(isSecureContext ? 'Este navegador não tem Bluetooth. No iPhone, abra este endereço no app Bluefy.' : 'O Bluetooth só funciona em endereço https. Abra a versão publicada no Bluefy.');
+}
+</script>
+</body>
+</html>
