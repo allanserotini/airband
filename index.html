@@ -88,6 +88,7 @@ nav button{background:none;padding:0 2px;font-size:14px}nav button[aria-current=
   <div class="strap" id="strap"><div class="band"></div><svg id="trace" aria-hidden="true"></svg><div class="pod"><b id="bpm">--</b><span id="bpml">bpm</span></div></div>
   <div class="wrap acts">
     <button class="main" id="bConn">Conectar pulseira</button>
+    <button id="bName">Buscar pelo nome</button>
     <button id="bAll">Mostrar todos</button>
     <button id="bSync" hidden>Sincronizar</button>
     <button id="bLive" hidden>Medir batimentos</button>
@@ -103,7 +104,7 @@ nav button{background:none;padding:0 2px;font-size:14px}nav button[aria-current=
     <h3>Ainda não há dados aqui</h3>
     <ol>
       <li>Abra o GloryFit, sincronize uma última vez e feche o app por completo.</li>
-      <li>Toque em <b>Conectar pulseira</b> e escolha a sua na lista. O nome costuma terminar em <b>(ID-XXXX)</b>, com os 4 últimos caracteres do endereço que o GloryFit mostra em “Firmware upgrade”.</li>
+      <li>Toque em <b>Conectar pulseira</b> e escolha <b>Air Band</b> na lista.</li>
       <li>A pulseira pode levar até 1 minuto para aparecer. Depois, espere a sincronização. O histórico que estiver na pulseira aparece nesta tela.</li>
     </ol>
     <p class="soft">Se ela não aparecer na lista, o iPhone ainda está ligado a ela. Desligue e ligue o Bluetooth, ou vá em Ajustes › Bluetooth e toque em “Esquecer este dispositivo”.</p>
@@ -220,7 +221,7 @@ const putBin = (field, s) => { if (s) db.edit(s.day)[field][Math.floor(s.min / 1
 
 /* ===== Bluetooth ===== */
 const uuid = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
-const SERVICES = ['55ff', '56ff', '57ff', '60ff', '180f', '180a', '180d', 'fff0', 'ffe0', 'fee7', 'ae00', '3802', 'fef5'];
+const SERVICES = ['55ff', '56ff', '5533', '2222', '5536', '57ff', '60ff', '180f', '180a', '180d', 'fff0', 'ffe0', 'fee7', 'ae00', '3802', 'fef5'];
 const ble = { dev: null, on: false, ch: {}, ver: '', feat: null, map: [], subs: new Set(), q: Promise.resolve(), sync: false, live: false, bye: false };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const limit = (p, ms, what) => { let t; return Promise.race([p, new Promise((_, r) => { t = setTimeout(() => r(new Error(what + ': sem resposta')), ms); })]).finally(() => clearTimeout(t)); };
@@ -273,15 +274,18 @@ function handle(ch, b) {
   }
 }
 
-// um filtro por letra ou número inicial: na prática, só aparelhos que têm nome
-const NAMED = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'].map(namePrefix => ({ namePrefix }));
-const HELP = 'Deixe a lista aberta por 1 minuto, com a pulseira encostada no iPhone, e procure um nome terminado em (ID-XXXX).';
-async function connect(filter) {
+// a Air Band se anuncia com os serviços 5533 e 2222; os canais 55FF/56FF só aparecem depois de conectar
+const FIND = {
+  service: { filters: [{ services: [uuid('5533')] }] },
+  name: { filters: [{ namePrefix: 'Air' }] },
+  all: { acceptAllDevices: true } };
+const HELP = 'Se “Air Band” não apareceu na lista, feche o GloryFit e o nRF Connect e tente ';
+async function connect(mode) {
   if (!navigator.bluetooth) return note('Este navegador não tem Bluetooth. Abra esta página no app Bluefy.');
   if (demo) { demo = null; render(); }
   let dev;
-  try { dev = await navigator.bluetooth.requestDevice({ ...(filter ? { filters: [{ services: [uuid('55ff')] }, { services: [uuid('56ff')] }, ...NAMED] } : { acceptAllDevices: true }), optionalServices: SERVICES.map(uuid) }); }
-  catch (e) { log('i', 'escolha', e.name + ': ' + e.message); if (!/cancel|chosen|NotFound/i.test(e.name + e.message)) note('Não consegui abrir a lista de aparelhos: ' + e.message); else note(HELP + (filter ? ' Se ela não aparecer, confira se o GloryFit está sem permissão de Bluetooth.' : ' Os números longos são aparelhos sem nome.')); return; }
+  try { dev = await navigator.bluetooth.requestDevice({ ...FIND[mode], optionalServices: SERVICES.map(uuid) }); }
+  catch (e) { log('i', 'escolha', e.name + ': ' + e.message); if (!/cancel|chosen|NotFound/i.test(e.name + e.message)) note('Não consegui abrir a lista de aparelhos: ' + e.message); else note(HELP + { service: '“Buscar pelo nome”.', name: '“Mostrar todos”.', all: '“Conectar pulseira” de novo.' }[mode]); return; }
   if (ble.dev !== dev) { ble.dev?.removeEventListener('gattserverdisconnected', lost); ble.dev = dev; dev.addEventListener('gattserverdisconnected', lost); }
   ble.bye = false; $('note').hidden = true;
   try { await open(); } catch (e) { fail(e); }
@@ -351,7 +355,7 @@ function note(m) { $('notet').textContent = m; $('noteb').textContent = demo ? '
 function state(msg, busy) {
   const last = ls.get('last', 0);
   $('status').textContent = msg || (ble.on ? `Conectada a ${ble.dev.name || 'pulseira'}` : last ? 'Última sincronização: ' + new Date(last).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Desconectada');
-  $('bConn').textContent = ble.on ? 'Desconectar' : 'Conectar pulseira'; $('bConn').disabled = $('bAll').disabled = !!busy && !ble.on; $('bAll').hidden = ble.on; $('bConn').classList.toggle('main', !ble.on);
+  $('bConn').textContent = ble.on ? 'Desconectar' : 'Conectar pulseira'; for (const i of ['bConn', 'bName', 'bAll']) { $(i).disabled = !!busy && !ble.on; if (i !== 'bConn') $(i).hidden = ble.on; } $('bConn').classList.toggle('main', !ble.on);
   for (const i of ['bSync', 'bLive', 'bSpo2']) $(i).hidden = !ble.on;
   $('bSync').disabled = ble.sync; $('bSync').classList.add('main'); $('bLive').textContent = ble.live ? 'Parar medição' : 'Medir batimentos'; $('bSpo2').disabled = !!spo2At || ble.sync;
   document.querySelectorAll('.need').forEach(e => { e.disabled = !ble.on || ble.sync; });
@@ -453,8 +457,8 @@ const report = () => ['Relatório Airband', `Aparelho: ${ble.dev?.name || '-'}`,
   const run = (id, res, fn) => async e => { e?.preventDefault(); const r = $(res); r.textContent = 'Enviando…'; try { r.textContent = await fn(); } catch (x) { r.textContent = 'Não foi enviado: ' + x.message; } };
   const conf = async list => { let n = 0; for (const tx of list) if ((await ask(tx, echo(tx[0]))).ok) n++; return n === list.length ? 'Enviado, e a pulseira confirmou.' : n ? 'Enviado, mas a pulseira confirmou só uma parte.' : 'Enviado, mas a pulseira não confirmou. Confira nela se o ajuste valeu.'; };
   const num = i => Number($(i).value) || 0, hhmm = i => $(i).value.split(':').map(Number);
-  $('bConn').onclick = () => { if (ble.on) { ble.bye = true; ble.dev.gatt.disconnect(); } else connect(true); };
-  $('bAll').onclick = () => connect(false);
+  $('bConn').onclick = () => { if (ble.on) { ble.bye = true; ble.dev.gatt.disconnect(); } else connect('service'); };
+  $('bName').onclick = () => connect('name'); $('bAll').onclick = () => connect('all');
   $('bSync').onclick = () => syncAll();
   $('bLive').onclick = () => live().catch(fail); $('bSpo2').onclick = () => spot().catch(e => { spo2At = 0; fail(e); });
   $('noteb').onclick = () => { $('note').hidden = true; if (demo) { demo = null; cur = now().day; render(); } };
