@@ -223,6 +223,9 @@ const putBin = (field, s) => { if (s) db.edit(s.day)[field][Math.floor(s.min / 1
 const uuid = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
 const SERVICES = ['55ff', '56ff', '5533', '2222', '5536', '57ff', '60ff', '180f', '180a', '180d', 'fff0', 'ffe0', 'fee7', 'ae00', '3802', 'fef5'];
 const ble = { dev: null, on: false, ch: {}, ver: '', feat: null, map: [], subs: new Set(), q: Promise.resolve(), sync: false, live: false, bye: false };
+// navegadores descrevem o mesmo UUID de formas diferentes: '33F1', '0x33f1' ou por extenso
+const short = u => { const t = String(u).toLowerCase().replace(/^0x/, ''), m = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.exec(t); return m ? m[1] : t; };
+const SLOT = { '33f1': 'cmd', '33f2': 'cmdN', '34f1': 'data', '34f2': 'dataN' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const limit = (p, ms, what) => { let t; return Promise.race([p, new Promise((_, r) => { t = setTimeout(() => r(new Error(what + ': sem resposta')), ms); })]).finally(() => clearTimeout(t)); };
 const queue = fn => { const p = ble.q.then(fn); ble.q = p.catch(() => {}); return p; };   // o iOS aceita uma operação por vez
@@ -295,13 +298,18 @@ async function open() {
   ble.q = Promise.resolve();
   const srv = await limit(ble.dev.gatt.connect(), 25000, 'Conexão');
   state('Lendo os recursos da pulseira…', true); ble.ch = {}; ble.map = [];
-  for (const s of SERVICES) { let sv; try { sv = await limit(srv.getPrimaryService(uuid(s)), 8000, s); } catch (e) { if (!srv.connected) throw new Error('A pulseira caiu durante a conexão'); continue; }
-    let cs = []; try { cs = await limit(sv.getCharacteristics(), 8000, s); } catch {}
-    ble.map.push(s.toUpperCase() + ': ' + cs.map(c => c.uuid.slice(4, 8).toUpperCase() + '(' + ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter(k => c.properties?.[k]).map(k => ({ read: 'r', write: 'w', writeWithoutResponse: 'wn', notify: 'n', indicate: 'i' })[k]).join(' ') + ')').join(' '));
-    for (const c of cs) { const id = c.uuid.slice(4, 8).toLowerCase(), slot = { '33f1': 'cmd', '33f2': 'cmdN', '34f1': 'data', '34f2': 'dataN' }[id]; if (slot) ble.ch[slot] = c; } }
+  let found = [];
+  try { found = await limit(srv.getPrimaryServices(), 8000, 'Lista de serviços'); } catch (e) { log('i', 'lista', e.message); }
+  const have = new Set(found.map(v => short(v.uuid)));
+  for (const s of SERVICES) if (!have.has(s)) { try { found.push(await limit(srv.getPrimaryService(uuid(s)), 6000, s)); have.add(s); } catch (e) { if (!srv.connected) throw new Error('A pulseira caiu durante a conexão'); } }
+  for (const sv of found) { const name = short(sv.uuid); let cs = [], why = '';
+    try { cs = await limit(sv.getCharacteristics(), 6000, name); } catch (e) { why = e.message; }
+    if (!cs.length && /^5[56]ff$/.test(name)) for (const id of Object.keys(SLOT).filter(k => k.startsWith(name === '55ff' ? '33' : '34'))) { try { cs.push(await limit(sv.getCharacteristic(uuid(id)), 4000, id)); } catch (e) { why += ' ' + id + ': ' + e.message; } }
+    ble.map.push(name.toUpperCase() + ': ' + cs.map(c => short(c.uuid).toUpperCase() + '(' + ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter(k => c.properties?.[k]).map(k => ({ read: 'r', write: 'w', writeWithoutResponse: 'wn', notify: 'n', indicate: 'i' })[k]).join(' ') + ')').join(' ') + (why ? ' [' + why + ']' : ''));
+    for (const c of cs) { const k = SLOT[short(c.uuid)]; if (k) ble.ch[k] = c; } }
   ble.map.forEach(m => log('i', 'serviço', m));
   if (!ble.ch.cmd || !ble.ch.cmdN) { ble.bye = true; const seen = ble.map.length; ble.dev.gatt.disconnect();
-    throw new Error(ble.ch.data ? 'Esta pulseira fala outra versão do protocolo (GloryFitPro). Copie o relatório em Diagnóstico e envie ao Claude.' : seen ? 'Este aparelho não respondeu como uma pulseira GloryFit. Confira se escolheu o certo ou copie o relatório em Diagnóstico.' : 'Não encontrei os serviços da pulseira. Confira se escolheu o aparelho certo e tente de novo.'); }
+    throw new Error(ble.ch.data ? 'Esta pulseira fala outra versão do protocolo (GloryFitPro). Copie o relatório em Diagnóstico e envie ao Claude.' : seen ? 'Este aparelho não respondeu como uma pulseira GloryFit. Copie o relatório e cole na conversa com o Claude.' : 'Não encontrei os serviços da pulseira. Confira se escolheu o aparelho certo e tente de novo.'); }
   for (const [k, c] of [['cmd', ble.ch.cmdN], ['data', ble.ch.dataN]]) if (c) {
     if (c._f) c.removeEventListener('characteristicvaluechanged', c._f);
     c._f = e => onPacket(k, e.target.value); c.addEventListener('characteristicvaluechanged', c._f); await limit(c.startNotifications(), 8000, 'Notificações'); }
@@ -321,7 +329,7 @@ async function lost() {
   for (ble.retry = 1; ble.retry <= 3; ble.retry++) { state(`Conexão perdida. Tentando de novo (${ble.retry} de 3)…`, true); await wait(ble.retry * 2500); if (ble.bye) break; try { await open(); return; } catch (e) { log('i', 'reconectar', e.message); if (ble.on) return; } }
   ble.retry = 0; state(); note('A conexão com a pulseira caiu. Aproxime o iPhone e toque em Conectar.');
 }
-function fail(e) { log('i', 'erro', e.message); ble.on = ble.on && ble.dev?.gatt.connected; state(); note(e.message); }
+function fail(e) { log('i', 'erro', e.message); ble.on = ble.on && ble.dev?.gatt.connected; state(); note(e.message, true); }
 
 async function syncAll() {
   if (ble.sync || !ble.on) return; ble.sync = true; state();
@@ -351,7 +359,8 @@ async function spot() { spo2At = Date.now(); state(); clearTimeout(spot.t); spot
 function spo2End(m) { spo2At = 0; clearTimeout(spot.t); state(); note(m); }
 
 /* ===== Tela ===== */
-function note(m) { $('notet').textContent = m; $('noteb').textContent = demo ? 'Sair do exemplo' : 'Fechar'; $('note').hidden = false; }
+let noteRep = false;
+function note(m, rep) { noteRep = !!rep; $('notet').textContent = m; $('noteb').textContent = rep ? 'Copiar relatório' : demo ? 'Sair do exemplo' : 'Fechar'; $('note').hidden = false; }
 function state(msg, busy) {
   const last = ls.get('last', 0);
   $('status').textContent = msg || (ble.on ? `Conectada a ${ble.dev.name || 'pulseira'}` : last ? 'Última sincronização: ' + new Date(last).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Desconectada');
@@ -450,7 +459,7 @@ async function save(name, text, type) { const f = new File([text], name, { type 
   try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return 'Pronto.'; } } catch (e) { if (e.name === 'AbortError') return ''; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return `Arquivo ${name} gerado. Se nada abrir, use “Copiar CSV”.`; }
 async function copy(text, box) { try { await navigator.clipboard.writeText(text); return true; } catch { if (box) { box.hidden = false; box.value = text; box.focus(); box.select(); } return false; } }
-const report = () => ['Relatório Airband', `Aparelho: ${ble.dev?.name || '-'}`, `Firmware: ${ble.ver || '-'}`, `Recursos: ${ble.feat ? Object.entries(ble.feat).map(([k, v]) => `F${k}=${v.toString(16).toUpperCase()}`).join(' ') : '-'}`, `Navegador: ${navigator.userAgent}`, 'Serviços:', ...ble.map, 'Registro:', ...logs.slice(-1500).map(l => `${l[0]} ${l[1] === 'tx' ? '>' : l[1] === 'rx' ? '<' : '*'} ${l[2]} ${l[3]}`)].join('\n');
+const report = () => ['Relatório Airband (versão 5)', `Aparelho: ${ble.dev?.name || '-'}`, `Firmware: ${ble.ver || '-'}`, `Recursos: ${ble.feat ? Object.entries(ble.feat).map(([k, v]) => `F${k}=${v.toString(16).toUpperCase()}`).join(' ') : '-'}`, `Navegador: ${navigator.userAgent}`, 'Serviços:', ...ble.map, 'Registro:', ...logs.slice(-1500).map(l => `${l[0]} ${l[1] === 'tx' ? '>' : l[1] === 'rx' ? '<' : '*'} ${l[2]} ${l[3]}`)].join('\n');
 
 /* ===== Eventos ===== */
 {
@@ -461,7 +470,7 @@ const report = () => ['Relatório Airband', `Aparelho: ${ble.dev?.name || '-'}`,
   $('bName').onclick = () => connect('name'); $('bAll').onclick = () => connect('all');
   $('bSync').onclick = () => syncAll();
   $('bLive').onclick = () => live().catch(fail); $('bSpo2').onclick = () => spot().catch(e => { spo2At = 0; fail(e); });
-  $('noteb').onclick = () => { $('note').hidden = true; if (demo) { demo = null; cur = now().day; render(); } };
+  $('noteb').onclick = async () => { if (noteRep) return note(await copy(report()) ? 'Relatório copiado. Cole na conversa com o Claude.' : 'Não consegui copiar daqui. Use “Copiar relatório” na aba Diagnóstico.'); $('note').hidden = true; if (demo) { demo = null; cur = now().day; render(); } };
   $('bDemo').onclick = () => { demo = makeDemo(); render(); note('Estes são dados de exemplo, não os seus.'); };
   $('dPrev').onclick = () => { cur = shift(cur, -1); render(); }; $('dNext').onclick = () => { cur = shift(cur, 1); render(); };
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; for (const x of $('tabs').children) { const on = x === b; on ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'); $('p-' + x.dataset.p).hidden = !on; } if (b.dataset.p === 'diagnostico') { $('log').innerHTML = ''; logs.slice(-300).forEach(addLog); } render(); scrollTo(0, 0); };
