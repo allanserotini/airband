@@ -4,18 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Airband</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1546c9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f2f8c" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Conecta uma pulseira compatível com GloryFit por Bluetooth, baixa os dados e ajusta a pulseira.">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#10131a);--ink:light-dark(#12151c,#eef0f4);--soft:light-dark(#5a6070,#a2a9b8);
 --line:light-dark(#e0e3ea,#2a2f3b);--fill:light-dark(#f1f3f8,#1a1e28);
---field:light-dark(#1546c9,#0f2f8c);--onfield:#ffffff;--strap:#0b0f1a;
+--field:light-dark(#1546c9,#0f2f8c);--onfield:#ffffff;--strap:#0b0f1a;--w:760px;
 --hr:light-dark(#dc3c3d,#eb6263);--steps:light-dark(#257de0,#338ced);--spo2:light-dark(#008f73,#00a888);--sleep:light-dark(#6a4ce2,#9887ef);--awake:light-dark(#e0621f,#e76624);--stress:light-dark(#a86f00,#d28e05)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 h1,h2,h3,p{margin:0}h1{font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 h2{font-size:24px;line-height:1.15;font-weight:750;letter-spacing:-.01em}h3{font-size:18px;line-height:1.25;font-weight:700}
-.wrap{max-width:760px;margin:0 auto;padding:0 18px}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 18px}
 button,input,select{font:inherit;color:inherit}
 button{min-height:46px;border:0;border-radius:23px;padding:0 20px;font-weight:650;background:var(--fill);cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.main{background:var(--field);color:#fff}button:disabled{opacity:.45;cursor:default}
@@ -33,7 +38,7 @@ header .top{display:flex;justify-content:space-between;align-items:flex-end;gap:
 .strap{position:relative;height:128px;margin:20px 0}
 .strap .band{position:absolute;inset:20px 0;background:var(--strap);background-image:repeating-linear-gradient(90deg,#ffffff0d 0 2px,transparent 2px 7px),repeating-linear-gradient(0deg,#ffffff0a 0 1px,transparent 1px 5px)}
 #trace{position:absolute;left:0;top:20px;height:88px;width:100%;overflow:visible}
-.pod{position:absolute;right:max(18px,calc(50% - 362px));top:0;width:148px;height:128px;border-radius:38px;background:#1c2233;box-shadow:inset 0 0 0 3px #39425c,inset 0 10px 24px #ffffff14,0 6px 18px #0006;display:grid;place-content:center;text-align:center}
+.pod{position:absolute;right:max(18px,calc(50% - var(--w) / 2 + 18px));top:0;width:148px;height:128px;border-radius:38px;background:#1c2233;box-shadow:inset 0 0 0 3px #39425c,inset 0 10px 24px #ffffff14,0 6px 18px #0006;display:grid;place-content:center;text-align:center}
 .pod b{font-size:52px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
 .pod span{font-size:13px;color:#c5cce0;margin-top:4px}
 .live .pod{animation:beat 1s ease-in-out infinite}
@@ -77,6 +82,10 @@ ol{padding-left:22px;margin:10px 0}li{margin-bottom:7px}
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:5}
 nav div{max-width:600px;margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 nav button{background:none;padding:0 2px;font-size:14px}nav button[aria-current=page]{background:var(--fill);color:light-dark(#1546c9,#9db8ff)}
+@media(min-width:1000px){:root{--w:1120px}
+#day,#hist,#p-pulseira{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:44px;align-items:start}
+#p-pulseira[hidden]{display:none}#day>.figs,#day>details,#day>.none,#hist>details,#hist>.none,#p-pulseira>h2,#p-pulseira>#devinfo{grid-column:1/-1}
+#log{height:460px}.none{justify-self:start}}
 </style>
 </head>
 <body>
@@ -90,6 +99,7 @@ nav button{background:none;padding:0 2px;font-size:14px}nav button[aria-current=
     <button class="main" id="bConn">Conectar pulseira</button>
     <button id="bName">Buscar pelo nome</button>
     <button id="bAll">Mostrar todos</button>
+    <button id="bInst" hidden>Instalar app</button>
     <button id="bSync" hidden>Sincronizar</button>
     <button id="bLive" hidden>Medir batimentos</button>
     <button id="bSpo2" hidden>Medir oxigênio</button>
@@ -105,9 +115,9 @@ nav button{background:none;padding:0 2px;font-size:14px}nav button[aria-current=
     <ol>
       <li>Abra o GloryFit, sincronize uma última vez e feche o app por completo.</li>
       <li>Toque em <b>Conectar pulseira</b> e escolha <b>Air Band</b> na lista.</li>
-      <li>A pulseira pode levar até 1 minuto para aparecer. Depois, espere a sincronização. O histórico que estiver na pulseira aparece nesta tela.</li>
+      <li>Espere a sincronização. O histórico que estiver na pulseira aparece nesta tela.</li>
     </ol>
-    <p class="soft">Se ela não aparecer na lista, o iPhone ainda está ligado a ela. Desligue e ligue o Bluetooth, ou vá em Ajustes › Bluetooth e toque em “Esquecer este dispositivo”.</p>
+    <p class="soft">Se ela não aparecer na lista, o GloryFit ainda está ligado a ela. No iPhone, vá em Ajustes › Privacidade e Segurança › Bluetooth e desligue o GloryFit. A pulseira só conversa com um aparelho por vez.</p>
     <div class="acts"><button id="bDemo">Ver com dados de exemplo</button></div>
   </div>
   <div id="day"></div>
@@ -119,7 +129,7 @@ nav button{background:none;padding:0 2px;font-size:14px}nav button[aria-current=
   <div id="hist"></div>
   <div class="sec" style="margin-top:28px">
     <h3>Seus dados</h3>
-    <p class="soft">Tudo fica guardado só neste navegador. Faça um backup de vez em quando: limpar os dados do Bluefy apaga o histórico.</p>
+    <p class="soft">Tudo fica guardado só neste navegador. Faça um backup de vez em quando: limpar os dados do navegador apaga o histórico. Para levar o histórico a outro aparelho, faça o backup em um e restaure no outro.</p>
     <div class="acts"><button id="bCsv">Exportar planilha (CSV)</button><button id="bJson">Fazer backup</button><button id="bImp">Restaurar backup</button><button id="bCopy">Copiar CSV</button><button class="danger" id="bDel">Apagar tudo</button></div>
     <input type="file" id="fImp" accept=".json,application/json" hidden>
     <p class="res" id="rData" role="status"></p>
@@ -283,8 +293,9 @@ const FIND = {
   name: { filters: [{ namePrefix: 'Air' }] },
   all: { acceptAllDevices: true } };
 const HELP = 'Se “Air Band” não apareceu na lista, feche o GloryFit e o nRF Connect e tente ';
+const NOBT = /iPhone|iPad/.test(navigator.userAgent) ? 'Este navegador não tem Bluetooth. No iPhone, abra este endereço no app Bluefy.' : 'Este navegador não tem Bluetooth. No computador, abra este endereço no Google Chrome.';
 async function connect(mode) {
-  if (!navigator.bluetooth) return note('Este navegador não tem Bluetooth. Abra esta página no app Bluefy.');
+  if (!navigator.bluetooth) return note(NOBT);
   if (demo) { demo = null; render(); }
   let dev;
   try { dev = await navigator.bluetooth.requestDevice({ ...FIND[mode], optionalServices: SERVICES.map(uuid) }); }
@@ -327,7 +338,7 @@ async function lost() {
   log('i', 'conexão', 'encerrada'); const was = ble.on; ble.on = false; ble.live = false; spo2At = 0; $('strap').classList.remove('live'); closeSleep(); for (const s of [...ble.subs]) s(null); state();
   if (ble.bye || !was || ble.retry) return;
   for (ble.retry = 1; ble.retry <= 3; ble.retry++) { state(`Conexão perdida. Tentando de novo (${ble.retry} de 3)…`, true); await wait(ble.retry * 2500); if (ble.bye) break; try { await open(); return; } catch (e) { log('i', 'reconectar', e.message); if (ble.on) return; } }
-  ble.retry = 0; state(); note('A conexão com a pulseira caiu. Aproxime o iPhone e toque em Conectar.');
+  ble.retry = 0; state(); note('A conexão com a pulseira caiu. Aproxime a pulseira e toque em Conectar.');
 }
 function fail(e) { log('i', 'erro', e.message); ble.on = ble.on && ble.dev?.gatt.connected; state(); note(e.message, true); }
 
@@ -416,10 +427,10 @@ function render() {
     if (s.steps !== null) { const hi = nice(Math.max(...o.st, 100));
       plot(add(), { title: 'Passos por hora', rest: 'passos', h: 140, lo: 0, hi, ticks: [[0], [hi / 2, nf(hi / 2)], [hi, nf(hi)]], xt: H24, body: (X, Y, B) => o.st.map((v, i) => v ? col(X(i * 60) + 1, Math.min(24, X(60) - X(0) - 2), Y(v), B, 'var(--steps)') : '').join(''), pick: m => { const i = Math.min(23, m / 60 | 0); return [i * 60 + 30, `${i}h às ${i + 1}h  ${nf(o.st[i] || 0)} passos`]; } }); }
     if (o.sl.length) { const map = stages(), a = o.sl[0][0], z = o.sl.at(-1)[0] + o.sl.at(-1)[2], row = i => 3.5 - [3, 2, 1, 0][i], xt = []; const st = z - a > 420 ? 120 : 60; for (let v = Math.ceil(a / st) * st; v <= z; v += st) xt.push([v, hm(v).slice(0, 2).replace(/^0/, '') + 'h']);
-      plot(add(), { title: 'Sono', rest: `${hm(a)} às ${hm(z)}`, h: 176, lo: 0, hi: 4, left: 78, ticks: SN.map((n, i) => [row(i), n]), x0: a, x1: z, xt,
+      const box = add(); plot(box, { title: 'Sono', rest: `${hm(a)} às ${hm(z)}`, h: 176, lo: 0, hi: 4, left: 78, ticks: SN.map((n, i) => [row(i), n]), x0: a, x1: z, xt,
         body: (X, Y) => o.sl.map(([t, k, d]) => map[k] === undefined ? '' : S('rect', { x: X(t), y: Y(row(map[k])) - 11, width: Math.max(2, X(t + d) - X(t) - 1), height: 22, rx: Math.min(4, Math.max(1, (X(t + d) - X(t)) / 3)), fill: map[k] === 3 ? 'var(--awake)' : 'var(--sleep)' })).join(''),
         pick: m => { const r = o.sl.findLast(r => r[0] <= m) || o.sl[0]; return [r[0] + r[2] / 2, `${hm(r[0])}  ${SN[map[r[1]]] || 'Outro'}, ${dur(r[2])}`]; } });
-      const e = document.createElement('p'); e.className = 'soft'; e.style.margin = '-18px 0 28px'; e.textContent = SN.map((n, i) => `${n} ${dur(s.z[i])}`).join('  ·  '); D.append(e); }
+      const e = document.createElement('p'); e.className = 'soft'; e.style.marginTop = '8px'; e.textContent = SN.map((n, i) => `${n} ${dur(s.z[i])}`).join('  ·  '); box.append(e); }
     if (s.sp) { const lo = Math.min(90, Math.floor((s.sp[0] - 1) / 5) * 5); plot(add(), { title: 'Oxigênio no sangue', rest: '%', h: 130, lo, hi: 100, ticks: [[lo], [(lo + 100) / 2], [100]], xt: H24, body: (X, Y) => o.sp.map((v, i) => v ? `<circle cx="${X(i * 10)}" cy="${Y(v)}" r="4" fill="var(--spo2)" stroke="var(--bg)" stroke-width="1"/>` : '').join(''), pick: m => { const i = near(o.sp, m); return [i * 10, `${hm(i * 10)}  ${o.sp[i]}%`]; } }); }
     if (vals(o.mo).length) plot(add(), { title: 'Estresse', rest: 'índice da pulseira (experimental)', h: 130, lo: 0, hi: 100, ticks: [[0], [50], [100]], xt: H24, body: (X, Y) => line(o.mo, 'var(--stress)', X, Y), pick: m => { const i = near(o.mo, m); return [i * 10, `${hm(i * 10)}  ${o.mo[i]}`]; } });
     const rows = [...Array(24).keys()].map(h => { const a = vals(o.hr.slice(h * 6, h * 6 + 6)), q = vals(o.sp.slice(h * 6, h * 6 + 6)); return !a.length && !q.length && !o.st[h] ? '' : `<tr><td>${h}h</td><td>${a.length ? nf(avg(a)) : '--'}</td><td>${a.length ? Math.min(...a) + '–' + Math.max(...a) : '--'}</td><td>${o.st[h] === null ? '--' : nf(o.st[h])}</td><td>${q.length ? nf(avg(q)) + '%' : '--'}</td></tr>`; }).join('');
@@ -459,7 +470,7 @@ async function save(name, text, type) { const f = new File([text], name, { type 
   try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return 'Pronto.'; } } catch (e) { if (e.name === 'AbortError') return ''; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return `Arquivo ${name} gerado. Se nada abrir, use “Copiar CSV”.`; }
 async function copy(text, box) { try { await navigator.clipboard.writeText(text); return true; } catch { if (box) { box.hidden = false; box.value = text; box.focus(); box.select(); } return false; } }
-const report = () => ['Relatório Airband (versão 5)', `Aparelho: ${ble.dev?.name || '-'}`, `Firmware: ${ble.ver || '-'}`, `Recursos: ${ble.feat ? Object.entries(ble.feat).map(([k, v]) => `F${k}=${v.toString(16).toUpperCase()}`).join(' ') : '-'}`, `Navegador: ${navigator.userAgent}`, 'Serviços:', ...ble.map, 'Registro:', ...logs.slice(-1500).map(l => `${l[0]} ${l[1] === 'tx' ? '>' : l[1] === 'rx' ? '<' : '*'} ${l[2]} ${l[3]}`)].join('\n');
+const report = () => ['Relatório Airband (versão 6)', `Aparelho: ${ble.dev?.name || '-'}`, `Firmware: ${ble.ver || '-'}`, `Recursos: ${ble.feat ? Object.entries(ble.feat).map(([k, v]) => `F${k}=${v.toString(16).toUpperCase()}`).join(' ') : '-'}`, `Navegador: ${navigator.userAgent}`, 'Serviços:', ...ble.map, 'Registro:', ...logs.slice(-1500).map(l => `${l[0]} ${l[1] === 'tx' ? '>' : l[1] === 'rx' ? '<' : '*'} ${l[2]} ${l[3]}`)].join('\n');
 
 /* ===== Eventos ===== */
 {
@@ -503,10 +514,14 @@ const report = () => ['Relatório Airband (versão 5)', `Aparelho: ${ble.dev?.na
   const p = ls.get('prof', null); if (p) for (const [i, k] of [['uH', 'h'], ['uW', 'w'], ['uA', 'age'], ['uS', 'sex'], ['uG', 'goal'], ['uHi', 'hi'], ['uLo', 'lo']]) $(i).value = p[k] || '';
   const a = ls.get('auto', null); if (a) { $('aHr').checked = a.hr; $('aSp').value = a.v; }
   const m = ls.get('rem', null); if (m) { $('rMv').checked = m.mv; $('rMvI').value = m.mvi; $('rWa').checked = m.wa; $('rWaI').value = m.wai; $('rF').value = m.f; $('rT').value = m.t; }
+  let inst = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; $('bInst').hidden = false; });
+  $('bInst').onclick = async () => { if (!inst) return; inst.prompt(); await inst.userChoice; inst = null; $('bInst').hidden = true; };
+  addEventListener('appinstalled', () => { $('bInst').hidden = true; });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => log('i', 'offline', e.message));
   let w = innerWidth; addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; render(); } });
   addEventListener('pagehide', () => { if (dirty.size) db.flush(); });
   state(); render();
-  if (!navigator.bluetooth) note(isSecureContext ? 'Este navegador não tem Bluetooth. No iPhone, abra este endereço no app Bluefy.' : 'O Bluetooth só funciona em endereço https. Abra a versão publicada no Bluefy.');
+  if (!navigator.bluetooth) note(isSecureContext ? NOBT : 'O Bluetooth só funciona em endereço https. Abra a versão publicada.');
 }
 </script>
 </body>
